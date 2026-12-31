@@ -5,6 +5,7 @@ struct ContentView: View {
     @State private var showAddSheet = false
     @State private var showCameraSheet = false
     @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var recurringStore = RecurringStore()
 
     private var summary: LedgerSummary { SampleSummary.summary(for: ledger) }
     private var entries: [LedgerEntry] { SampleData.entries.filter { $0.ledger == ledger } }
@@ -60,6 +61,21 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent).tint(.green)
                     }
 
+                    NavigationLink {
+                        RecurringExpensesView(store: recurringStore)
+                    } label: {
+                        HStack {
+                            Label("固定開銷", systemImage: "calendar.badge.clock")
+                            Spacer()
+                            Text("每月約 NT$ \(formattedAmount(recurringStore.monthlyTotalTWD))")
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("最近明細（範例資料）").font(.headline)
                         ForEach(entries) { entry in
@@ -77,7 +93,7 @@ struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text("最小驗證版 v0.2.0：資料為本機範例，尚未連後端")
+                    Text("最小驗證版 v0.3.0：資料為本機範例，尚未連後端")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()
@@ -89,7 +105,7 @@ struct ContentView: View {
             .sheet(isPresented: $showCameraSheet) {
                 CameraEntryView(ledger: ledger)
             }
-            .onAppear { consumePendingAction() }
+            .onAppear { consumePendingAction(); recurringStore.generateDueEntries() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { consumePendingAction() }
             }
