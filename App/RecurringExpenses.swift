@@ -68,6 +68,7 @@ final class RecurringStore: ObservableObject {
     private let itemsKey = "recurringExpenses.v1"
     private let generatedKey = "recurringGenerated.v1"
     private let seededKey = "recurringSeeded.v1"
+    private let seededManagementFeeKey = "recurringSeededManagementFee.v1"
 
     /// 範例匯率（僅供每月合計估算，後端接上後改扣款當天匯率）
     static let sampleCNYRate = 4.96
@@ -78,6 +79,15 @@ final class RecurringStore: ObservableObject {
         if !UserDefaults.standard.bool(forKey: seededKey) {
             items = Self.defaults
             UserDefaults.standard.set(true, forKey: seededKey)
+            save()
+        }
+        // 既有安裝補建淡水管理費（只補一次，刪掉不重建）
+        if !UserDefaults.standard.bool(forKey: seededManagementFeeKey) {
+            if !items.contains(where: { $0.name == "淡水管理費" }),
+               let fee = Self.defaults.first(where: { $0.name == "淡水管理費" }) {
+                items.append(fee)
+            }
+            UserDefaults.standard.set(true, forKey: seededManagementFeeKey)
             save()
         }
         generateDueEntries()
@@ -95,6 +105,10 @@ final class RecurringStore: ObservableObject {
                              startYearMonth: "2027-01"),
             RecurringExpense(id: UUID(), name: "老婆生活費（人民幣）", amount: 1_000, currency: "CNY",
                              dueDay: 5, category: "老婆生活費", member: "老婆",
+                             ledgerRaw: LedgerKind.daily.rawValue, enabled: true,
+                             startYearMonth: "2027-01"),
+            RecurringExpense(id: UUID(), name: "淡水管理費", amount: 3_144, currency: "TWD",
+                             dueDay: 25, category: "居家", member: "自己",
                              ledgerRaw: LedgerKind.daily.rawValue, enabled: true,
                              startYearMonth: "2027-01"),
         ]
