@@ -77,7 +77,7 @@ struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text("最小驗證版 v0.1.0：資料為本機範例，尚未連後端")
+                    Text("最小驗證版 v0.2.0：資料為本機範例，尚未連後端")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()

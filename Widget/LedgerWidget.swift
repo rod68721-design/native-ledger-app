@@ -34,7 +34,7 @@ struct LedgerWidgetView: View {
             HStack {
                 Text("記帳程式 · \(entry.ledger.rawValue)").font(.caption).bold()
                 Spacer()
-                Text("v0.1").font(.caption2).foregroundStyle(.secondary)
+                Text("v0.2").font(.caption2).foregroundStyle(.secondary)
             }
 
             HStack(alignment: .top) {
