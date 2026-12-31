@@ -1,0 +1,5 @@
+build/
+Payload/
+*.ipa
+LedgerApp.xcodeproj/
+.DS_Store
