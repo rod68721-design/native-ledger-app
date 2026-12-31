@@ -1,0 +1,55 @@
+程式 10 個檔案已推送成功。只差編譯流程檔被 GitHub 擋（我的 App 沒有 workflow 權限），要你手動貼一次，1 分鐘：
+
+1. 開 github.com/rod68721-design/native-ledger-app
+2. Add file → Create new file
+3. 檔名輸入 .github/workflows/build-ios.yml
+4. 內容貼下面這段，按 Commit changes
+name: Build iOS IPA (unsigned)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project LedgerApp.xcodeproj \
+            -scheme LedgerApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          echo "App: $APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r LedgerApp-unsigned.ipa Payload
+          ls -lh LedgerApp-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LedgerApp-unsigned-ipa
+          path: LedgerApp-unsigned.ipa
+          retention-days: 14
+
+Commit 後自動編譯，好了跟我說，我看結果。
