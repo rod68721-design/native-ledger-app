@@ -82,7 +82,7 @@ struct ContentView: View {
                             HStack {
                                 VStack(alignment: .leading) {
                                     Text(entry.title)
-                                    Text(entry.category).font(.caption).foregroundStyle(.secondary)
+                                    Text(categoryLabel(entry)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text("\(entry.isIncome ? "+" : "-")\(formattedAmount(entry.amountTWD))")
@@ -93,7 +93,7 @@ struct ContentView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Text("最小驗證版 v0.3.0：資料為本機範例，尚未連後端")
+                    Text("最小驗證版 v0.3.2：資料為本機範例，尚未連後端")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 .padding()
@@ -121,6 +121,11 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private func categoryLabel(_ entry: LedgerEntry) -> String {
+        let group = CategoryGroups.group(for: entry.category, isIncome: entry.isIncome)
+        return group == entry.category ? entry.category : "\(group)・\(entry.category)"
     }
 
     private func statCell(value: Int, label: String) -> some View {
