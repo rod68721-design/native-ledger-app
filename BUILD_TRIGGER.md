@@ -1,1 +1,1 @@
-retrigger 2026-12-31 macos-13 queue
+retrigger 2026-12-31 macos-14 run6 cancelled
