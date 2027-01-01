@@ -167,14 +167,14 @@ struct LedgerWidgetView: View {
             } else {
                 ForEach(Array(weekPayments.prefix(limit))) { payment in
                     paymentRow(payment, compact: compact)
-                        .frame(maxHeight: fill ? .infinity : nil)
+                        .frame(maxHeight: .infinity)
                     if payment.id != weekPayments.prefix(limit).last?.id {
                         Divider().padding(.leading, 8)
                     }
                 }
             }
         }
-        .frame(maxHeight: fill ? .infinity : nil)
+        .frame(maxHeight: .infinity)
         .background(Color.secondary.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
