@@ -272,7 +272,6 @@ struct LedgerWidget: Widget {
         .configurationDisplayName("記帳・繳費提醒")
         .description("本月收支、即將繳費與拍照記帳")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
-        .contentMarginsDisabled()
     }
 }
 
