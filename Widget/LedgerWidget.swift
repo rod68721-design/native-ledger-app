@@ -54,19 +54,21 @@ struct LedgerWidgetView: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     header
-                    summaryRow(fontSize: 34)
+                    Spacer(minLength: 0)
+                    summaryRow(fontSize: 44)
+                    Spacer(minLength: 0)
                     HStack(spacing: 8) {
                         statCell(value: entry.summary.todayExpense, label: "今日")
                         statCell(value: entry.summary.weekExpense, label: "本週")
                         statCell(value: entry.summary.monthExpense, label: "本月")
                     }
+                    Spacer(minLength: 0)
                     actionButtons
                 }
                 .frame(height: geo.size.height / 2, alignment: .top)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("即將繳費（一周內）").font(.headline.bold())
-                    paymentTable(limit: 5)
-                    Spacer(minLength: 0)
+                    Text("即將繳費（一周內）").font(.title3.bold())
+                    paymentTable(limit: 5, fill: true)
                 }
                 .frame(height: geo.size.height / 2, alignment: .top)
             }
@@ -90,7 +92,7 @@ struct LedgerWidgetView: View {
             HStack {
                 Text("生活費用").font(.caption).bold()
                 Spacer()
-                Text("v0.4.0").font(.caption2).foregroundStyle(.secondary)
+                Text("v0.4.1").font(.caption2).foregroundStyle(.secondary)
             }
             Text("本月支出").font(.caption).foregroundStyle(.red)
             Text(formattedAmount(entry.summary.monthExpense))
@@ -115,7 +117,7 @@ struct LedgerWidgetView: View {
         HStack {
             Text("記帳・繳費提醒 · \(entry.ledger.rawValue)").font(.caption).bold()
             Spacer()
-            Text("v0.4.0").font(.caption2).foregroundStyle(.secondary)
+            Text("v0.4.1").font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -145,7 +147,7 @@ struct LedgerWidgetView: View {
     }
 
     /// 繳費表格：表頭「日期｜事項｜提醒」，每列只寫日期、事項、剩幾天，不重複副字
-    private func paymentTable(limit: Int, compact: Bool = false) -> some View {
+    private func paymentTable(limit: Int, compact: Bool = false, fill: Bool = false) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text("日期").frame(width: compact ? 64 : 86, alignment: .leading)
@@ -165,28 +167,29 @@ struct LedgerWidgetView: View {
             } else {
                 ForEach(Array(weekPayments.prefix(limit))) { payment in
                     paymentRow(payment, compact: compact)
+                        .frame(maxHeight: fill ? .infinity : nil)
                     if payment.id != weekPayments.prefix(limit).last?.id {
                         Divider().padding(.leading, 8)
                     }
                 }
             }
         }
+        .frame(maxHeight: fill ? .infinity : nil)
         .background(Color.secondary.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 
     private func paymentRow(_ payment: UpcomingPayment, compact: Bool) -> some View {
         HStack(spacing: 8) {
-            (Text(dateBadge(payment.dueDate)).font(compact ? .subheadline.bold() : .title3.bold())
-                + Text(" \(weekdayText(payment.dueDate))").font(.caption2).foregroundColor(.secondary))
+            (Text(dateBadge(payment.dueDate))XX(" \(weekdayText(payment.dueDate))").font(.caption2).foregroundColor(.secondary))
                 .frame(width: compact ? 64 : 86, alignment: .leading)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(payment.name)
-                .font(compact ? .subheadline.bold() : .title3.bold())
+                .font(compact ? .subheadline.bold() : .title2.bold())
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .lineLimit(1)
             Text(payment.daysText)
-                .font(compact ? .subheadline.bold() : .title3.bold())
+                .font(compact ? .subheadline.bold() : .title2.bold())
                 .foregroundStyle(daysColor(daysLeft: payment.daysLeft))
                 .frame(width: compact ? 52 : 64, alignment: .trailing)
                 .lineLimit(1).minimumScaleFactor(0.7)
@@ -269,6 +272,7 @@ struct LedgerWidget: Widget {
         .configurationDisplayName("記帳・繳費提醒")
         .description("本月收支、即將繳費與拍照記帳")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .contentMarginsDisabled()
     }
 }
 

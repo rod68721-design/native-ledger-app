@@ -143,7 +143,7 @@ struct ContentView: View {
 
                 entryList(title: "最近明細（範例資料）")
 
-                Text("試看版 v0.4.0：資料為本機範例，尚未連後端")
+                Text("試看版 v0.4.1：資料為本機範例，尚未連後端")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding()
@@ -333,7 +333,7 @@ struct ContentView: View {
                 }
             }
             Section("關於") {
-                Text("記帳程式 v0.4.0（build 7）試看版")
+                Text("記帳程式 v0.4.1（build 8）試看版")
                 Text("資料為本機範例，尚未連後端帳本；繳費提醒與固定開銷為本機種子資料。")
                     .font(.caption).foregroundStyle(.secondary)
             }
