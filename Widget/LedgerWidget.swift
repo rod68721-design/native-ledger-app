@@ -12,7 +12,7 @@ struct LedgerProvider: TimelineProvider {
     func placeholder(in context: Context) -> LedgerEntryTimeline {
         LedgerEntryTimeline(date: .now, ledger: .daily,
                             summary: SampleSummary.summary(for: .daily),
-                            payments: PaymentSeeds.upcomingForWidget(limit: 5))
+                            payments: PaymentSeeds.upcomingForWidget(limit: 10))
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LedgerEntryTimeline) -> Void) {
@@ -23,7 +23,7 @@ struct LedgerProvider: TimelineProvider {
         // TODO: 後端定案後改抓 API 真實摘要；目前範例數字＋繳費種子倒數。
         let entry = LedgerEntryTimeline(date: .now, ledger: .daily,
                                         summary: SampleSummary.summary(for: .daily),
-                                        payments: PaymentSeeds.upcomingForWidget(limit: 5))
+                                        payments: PaymentSeeds.upcomingForWidget(limit: 10))
         let next = Calendar.current.date(byAdding: .minute, value: 30, to: .now) ?? .now
         completion(Timeline(entries: [entry], policy: .after(next)))
     }
@@ -47,7 +47,7 @@ struct LedgerWidgetView: View {
         .containerBackground(.background, for: .widget)
     }
 
-    // MARK: - 大型：收支大字＋三格＋即將繳費5筆＋真按鈕
+    // MARK: - 大型：收支大字＋三格＋繳費表格（一周內）＋真按鈕
 
     private var largeView: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -58,17 +58,12 @@ struct LedgerWidgetView: View {
                 statCell(value: entry.summary.weekExpense, label: "本週支出")
                 statCell(value: entry.summary.monthExpense, label: "本月支出")
             }
-            Text("即將繳費").font(.caption).bold()
-            VStack(spacing: 4) {
-                ForEach(entry.payments) { payment in
-                    paymentRow(payment, compact: false)
-                }
-            }
+            paymentTable(limit: 5)
             actionButtons
         }
     }
 
-    // MARK: - 中型：左收支右最近2筆繳費
+    // MARK: - 中型：左收支右繳費表格（一周內2筆）
 
     private var mediumView: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -88,11 +83,7 @@ struct LedgerWidgetView: View {
                             .minimumScaleFactor(0.6).lineLimit(1)
                     }
                 }
-                VStack(spacing: 4) {
-                    ForEach(Array(entry.payments.prefix(2))) { payment in
-                        paymentRow(payment, compact: true)
-                    }
-                }
+                paymentTable(limit: 2, compact: true)
             }
         }
     }
@@ -102,7 +93,7 @@ struct LedgerWidgetView: View {
     private var smallView: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("即將繳費").font(.caption).bold()
-            if let payment = entry.payments.first {
+            if let payment = weekPayments.first {
                 Text(payment.name)
                     .font(.headline)
                     .lineLimit(2)
@@ -112,11 +103,8 @@ struct LedgerWidgetView: View {
                     .minimumScaleFactor(0.7).lineLimit(1)
                 Text("\(dateBadge(payment.dueDate)) \(weekdayText(payment.dueDate))截止")
                     .font(.caption).foregroundStyle(.secondary)
-                if let amount = payment.amountText {
-                    Text(amount).font(.caption).foregroundStyle(.secondary)
-                }
             } else {
-                Text("目前沒有待繳項目")
+                Text("本週無繳費")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
@@ -155,46 +143,60 @@ struct LedgerWidgetView: View {
         }
     }
 
-    private func paymentRow(_ payment: UpcomingPayment, compact: Bool) -> some View {
-        HStack(spacing: 8) {
-            VStack(spacing: 0) {
-                Text(dateBadge(payment.dueDate))
-                    .font(.caption.bold())
-                Text(weekdayText(payment.dueDate))
-                    .font(.caption2)
-            }
-            .foregroundStyle(.white)
-            .frame(width: compact ? 40 : 46)
-            .padding(.vertical, 3)
-            .background(badgeColor(daysLeft: payment.daysLeft))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+    /// 一周內（含當天/逾期）的繳費項目
+    private var weekPayments: [UpcomingPayment] {
+        entry.payments.filter { $0.daysLeft <= 7 }
+    }
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(payment.name)
-                    .font(compact ? .caption.bold() : .subheadline.bold())
-                    .lineLimit(1)
-                if !compact {
-                    Text(payment.isFixed ? "固定開銷・自動記帳" : "繳費提醒・只提醒日期")
-                        .font(.caption2).foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+    /// 繳費表格：表頭「日期｜事項｜提醒」，每列只寫日期、事項、剩幾天，不重複副字
+    private func paymentTable(limit: Int, compact: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Text("日期").frame(width: compact ? 40 : 52, alignment: .leading)
+                Text("事項").frame(maxWidth: .infinity, alignment: .leading)
+                Text("提醒").frame(width: compact ? 52 : 64, alignment: .trailing)
             }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 1) {
-                Text(payment.daysText)
-                    .font(.caption.bold())
-                    .foregroundStyle(daysColor(daysLeft: payment.daysLeft))
-                if let amount = payment.amountText {
-                    Text(amount)
-                        .font(.caption2).foregroundStyle(.secondary)
-                        .lineLimit(1).minimumScaleFactor(0.7)
+            .font(.caption2.bold())
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            Divider()
+            if weekPayments.isEmpty {
+                Text("本週無繳費")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8).padding(.vertical, 6)
+            } else {
+                ForEach(Array(weekPayments.prefix(limit))) { payment in
+                    paymentRow(payment, compact: compact)
+                    if payment.id != weekPayments.prefix(limit).last?.id {
+                        Divider().padding(.leading, 8)
+                    }
                 }
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, compact ? 5 : 4)
         .background(Color.secondary.opacity(0.10))
         .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func paymentRow(_ payment: UpcomingPayment, compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Text("\(dateBadge(payment.dueDate)) \(weekdayText(payment.dueDate))")
+                .font(compact ? .caption : .subheadline)
+                .frame(width: compact ? 40 : 52, alignment: .leading)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Text(payment.name)
+                .font(compact ? .caption.bold() : .subheadline.bold())
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
+            Text(payment.daysText)
+                .font(compact ? .caption.bold() : .subheadline.bold())
+                .foregroundStyle(daysColor(daysLeft: payment.daysLeft))
+                .frame(width: compact ? 52 : 64, alignment: .trailing)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, compact ? 5 : 6)
     }
 
     /// 互動小工具真按鈕（AppIntent）：分別直達拍照／記一筆畫面
