@@ -181,7 +181,7 @@ struct LedgerWidgetView: View {
 
     private func paymentRow(_ payment: UpcomingPayment, compact: Bool) -> some View {
         HStack(spacing: 8) {
-            (Text(dateBadge(payment.dueDate))XX(" \(weekdayText(payment.dueDate))").font(.caption2).foregroundColor(.secondary))
+            (Text(dateBadge(payment.dueDate)).font(compact ? .subheadline.bold() : .title2.bold()) + Text(" \(weekdayText(payment.dueDate))").font(.caption2).foregroundColor(.secondary))
                 .frame(width: compact ? 64 : 86, alignment: .leading)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(payment.name)
