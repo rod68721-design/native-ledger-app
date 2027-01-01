@@ -5,17 +5,31 @@ import UserNotifications
 /// 繳費提醒 store（與網頁版 v22 同步）
 /// 本機範例階段：存 UserDefaults，尚未連後端 API。
 /// 種子 7 筆首次開啟種入一次，刪掉不重生（與固定開銷同機制）。
+struct PaymentCompletion: Identifiable, Codable {
+    var id: UUID
+    var reminderId: UUID
+    var name: String
+    var dueDate: Date
+    var completedAt: Date
+}
+
 @MainActor
 final class PaymentStore: ObservableObject {
     @Published var reminders: [PaymentReminder] = []
+    @Published var completions: [PaymentCompletion] = []
 
     private let itemsKey = "paymentReminders.v1"
+    private let completionsKey = "paymentCompletions.v1"
     private let seededKey = "paymentRemindersSeeded.v1"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: itemsKey),
            let decoded = try? JSONDecoder().decode([PaymentReminder].self, from: data) {
             reminders = decoded
+        }
+        if let data = UserDefaults.standard.data(forKey: completionsKey),
+           let decoded = try? JSONDecoder().decode([PaymentCompletion].self, from: data) {
+            completions = decoded
         }
         if !UserDefaults.standard.bool(forKey: seededKey) {
             if reminders.isEmpty {
@@ -79,9 +93,12 @@ final class PaymentStore: ObservableObject {
         PaymentNotifications.reschedule(reminders: activeReminders)
     }
 
-    /// 標記已繳：週期性自動排下一期（月/雙月）；一次性的停用。
+    /// 標記已繳：保留已繳紀錄、不產生帳目；週期性自動排下一期（月/雙月）；一次性的停用。
     func markPaid(_ reminder: PaymentReminder) {
         guard let idx = reminders.firstIndex(where: { $0.id == reminder.id }) else { return }
+        completions.insert(PaymentCompletion(id: UUID(), reminderId: reminder.id,
+                                             name: reminder.name, dueDate: reminder.dueDate,
+                                             completedAt: .now), at: 0)
         let step = reminder.recurrence.monthsToAdvance
         if step > 0,
            let next = Calendar.current.date(byAdding: .month, value: step, to: reminder.dueDate) {
@@ -96,6 +113,9 @@ final class PaymentStore: ObservableObject {
     private func save() {
         if let data = try? JSONEncoder().encode(reminders) {
             UserDefaults.standard.set(data, forKey: itemsKey)
+        }
+        if let data = try? JSONEncoder().encode(completions) {
+            UserDefaults.standard.set(data, forKey: completionsKey)
         }
     }
 }
@@ -123,7 +143,7 @@ enum PaymentNotifications {
             var planned: [(Date, String, String)] = []  // (觸發時間, id, 內文)
             for reminder in reminders {
                 let dueDay = cal.startOfDay(for: reminder.dueDate)
-                for daysBefore in [3, 2, 1] {
+                for daysBefore in Array(stride(from: max(reminder.remindDaysBefore, 3), through: 1, by: -1)) {
                     guard let day = cal.date(byAdding: .day, value: -daysBefore, to: dueDay),
                           let fire = cal.date(bySettingHour: 9, minute: 0, second: 0, of: day)
                     else { continue }
@@ -172,6 +192,18 @@ struct PaymentListView: View {
             Section("即將繳費") {
                 ForEach(paymentStore.combinedUpcoming(recurring: recurringStore)) { row in
                     paymentRow(row)
+                }
+            }
+            if !paymentStore.completions.isEmpty {
+                Section("已繳紀錄") {
+                    ForEach(paymentStore.completions) { done in
+                        HStack {
+                            Text(done.name)
+                            Spacer()
+                            Text("\(dateBadge(done.dueDate)) 到期・已繳")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             Section {

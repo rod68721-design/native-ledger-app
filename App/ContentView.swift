@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var tab: AppTab = .calendar
     @State private var showAddSheet = false
     @State private var showCameraSheet = false
+    @State private var selectedDay: Int? = nil
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var recurringStore = RecurringStore()
     @StateObject private var paymentStore = PaymentStore()
@@ -136,16 +137,134 @@ struct ContentView: View {
                     statCell(value: summary.monthExpense, label: "本月支出")
                 }
 
+                if ledger == .daily { monthCalendar }
+
                 actionButtons
 
                 entryList(title: "最近明細（範例資料）")
 
-                Text("試看版 v0.3.3：資料為本機範例，尚未連後端")
+                Text("試看版 v0.4.0：資料為本機範例，尚未連後端")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding()
         }
         .navigationTitle("記帳程式")
+    }
+
+
+    // MARK: - 本月月曆（繳費/固定到期日標籤，生活費用才顯示）
+
+    private var monthCalendar: some View {
+        let cal = Calendar.current
+        let now = Date.now
+        let comps = cal.dateComponents([.year, .month], from: now)
+        let first = cal.date(from: comps) ?? now
+        let dayCount = cal.range(of: .day, in: .month, for: now)?.count ?? 30
+        let lead = cal.component(.weekday, from: first) - 1
+        let cells: [Int?] = Array(repeating: nil, count: lead) + Array(1...dayCount)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("\(comps.year ?? 0)年\(comps.month ?? 0)月")
+                .font(.headline)
+            HStack(spacing: 0) {
+                ForEach(["日", "一", "二", "三", "四", "五", "六"], id: \.self) { w in
+                    Text(w).font(.caption2.bold()).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7), spacing: 4) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
+                    if let day {
+                        calendarCell(day: day, year: comps.year ?? 0, month: comps.month ?? 0)
+                    } else {
+                        Color.clear.frame(height: 52)
+                    }
+                }
+            }
+            HStack(spacing: 14) {
+                Label("繳費", systemImage: "circle.fill").foregroundStyle(.orange)
+                Label("固定開銷", systemImage: "circle.fill").foregroundStyle(.blue)
+            }
+            .font(.caption2)
+            if let selectedDay {
+                let items = calendarItems(day: selectedDay, year: comps.year ?? 0, month: comps.month ?? 0)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(comps.month ?? 0)/\(selectedDay) 事項").font(.subheadline.bold())
+                    if items.isEmpty {
+                        Text("無繳費/固定事項").font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(items, id: \.self) { Text($0).font(.caption) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func calendarCell(day: Int, year: Int, month: Int) -> some View {
+        let items = calendarItems(day: day, year: year, month: month)
+        let today = Calendar.current.component(.day, from: .now)
+        return Button { selectedDay = day } label: {
+            VStack(spacing: 2) {
+                Text("\(day)")
+                    .font(.caption.bold())
+                    .foregroundStyle(day == today ? Color.white : Color.primary)
+                    .frame(width: 20, height: 20)
+                    .background(day == today ? Color.red : Color.clear)
+                    .clipShape(Circle())
+                ForEach(Array(items.prefix(2)), id: \.self) { item in
+                    Text(shortName(item))
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(item.hasPrefix("固定") ? Color.blue : Color.orange)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                if items.count > 2 {
+                    Text("+\(items.count - 2)").font(.system(size: 9)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(height: 52)
+            .frame(maxWidth: .infinity)
+            .background(selectedDay == day ? Color.secondary.opacity(0.15) : Color.clear)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func shortName(_ item: String) -> String {
+        item.replacingOccurrences(of: "繳費 ", with: "")
+            .replacingOccurrences(of: "固定 ", with: "")
+            .replacingOccurrences(of: "淡水", with: "")
+            .replacingOccurrences(of: "中國信託信用卡", with: "中信卡")
+            .replacingOccurrences(of: "聯邦吉鶴卡", with: "吉鶴卡")
+    }
+
+    /// 該日繳費（橘）/固定（藍）事項完整文字
+    private func calendarItems(day: Int, year: Int, month: Int) -> [String] {
+        let cal = Calendar.current
+        var dc = DateComponents(); dc.year = year; dc.month = month; dc.day = day
+        guard let target = cal.date(from: dc) else { return [] }
+        var result: [String] = []
+        for reminder in paymentStore.activeReminders {
+            var due = cal.startOfDay(for: reminder.dueDate)
+            let step = reminder.recurrence.monthsToAdvance
+            if step > 0 {
+                while due < target, let next = cal.date(byAdding: .month, value: step, to: due) { due = next }
+                while due > target, let prev = cal.date(byAdding: .month, value: -step, to: due) { due = prev }
+            }
+            if cal.isDate(due, inSameDayAs: target) {
+                result.append("繳費 \(reminder.name)（\(reminder.recurrence.label)）")
+            }
+        }
+        var seen = Set<String>()
+        for item in recurringStore.enabledItems where item.ledger == .daily {
+            let days = cal.range(of: .day, in: .month, for: target)?.count ?? 28
+            guard day == min(item.dueDay, days) else { continue }
+            let base = item.name.replacingOccurrences(of: "（人民幣）", with: "")
+            if seen.insert(base).inserted {
+                result.append("固定 \(base) 固定開銷・自動記帳")
+            }
+        }
+        return result
     }
 
     // MARK: - 明細
@@ -214,7 +333,7 @@ struct ContentView: View {
                 }
             }
             Section("關於") {
-                Text("記帳程式 v0.3.3（build 6）試看版")
+                Text("記帳程式 v0.4.0（build 7）試看版")
                 Text("資料為本機範例，尚未連後端帳本；繳費提醒與固定開銷為本機種子資料。")
                     .font(.caption).foregroundStyle(.secondary)
             }

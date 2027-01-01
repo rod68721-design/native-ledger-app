@@ -50,65 +50,61 @@ struct LedgerWidgetView: View {
     // MARK: - 大型：收支大字＋三格＋繳費表格（一周內）＋真按鈕
 
     private var largeView: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            header
-            summaryRow(fontSize: 28)
-            HStack(spacing: 8) {
-                statCell(value: entry.summary.todayExpense, label: "今日支出")
-                statCell(value: entry.summary.weekExpense, label: "本週支出")
-                statCell(value: entry.summary.monthExpense, label: "本月支出")
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    header
+                    summaryRow(fontSize: 34)
+                    HStack(spacing: 8) {
+                        statCell(value: entry.summary.todayExpense, label: "今日")
+                        statCell(value: entry.summary.weekExpense, label: "本週")
+                        statCell(value: entry.summary.monthExpense, label: "本月")
+                    }
+                    actionButtons
+                }
+                .frame(height: geo.size.height / 2, alignment: .top)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("即將繳費（一周內）").font(.headline.bold())
+                    paymentTable(limit: 5)
+                    Spacer(minLength: 0)
+                }
+                .frame(height: geo.size.height / 2, alignment: .top)
             }
-            paymentTable(limit: 5)
-            actionButtons
         }
     }
 
     // MARK: - 中型：左收支右繳費表格（一周內2筆）
 
     private var mediumView: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             header
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("本月收入").font(.caption2).foregroundStyle(.green)
-                        Text(formattedAmount(entry.summary.monthIncome))
-                            .font(.system(size: 22, weight: .bold)).foregroundStyle(.green)
-                            .minimumScaleFactor(0.6).lineLimit(1)
-                    }
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("本月支出").font(.caption2).foregroundStyle(.red)
-                        Text(formattedAmount(entry.summary.monthExpense))
-                            .font(.system(size: 22, weight: .bold)).foregroundStyle(.red)
-                            .minimumScaleFactor(0.6).lineLimit(1)
-                    }
-                }
-                paymentTable(limit: 2, compact: true)
-            }
+            summaryRow(fontSize: 24)
+            paymentTable(limit: 2, compact: true)
         }
     }
 
     // MARK: - 小型：最近1筆繳費倒數
 
     private var smallView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("即將繳費").font(.caption).bold()
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("生活費用").font(.caption).bold()
+                Spacer()
+                Text("v0.4.0").font(.caption2).foregroundStyle(.secondary)
+            }
+            Text("本月支出").font(.caption).foregroundStyle(.red)
+            Text(formattedAmount(entry.summary.monthExpense))
+                .font(.system(size: 38, weight: .bold)).foregroundStyle(.red)
+                .minimumScaleFactor(0.5).lineLimit(1)
+            Text("本月收入 \(formattedAmount(entry.summary.monthIncome))")
+                .font(.caption).foregroundStyle(.green)
             if let payment = weekPayments.first {
-                Text(payment.name)
-                    .font(.headline)
-                    .lineLimit(2)
-                Text(payment.daysText)
-                    .font(.system(size: 26, weight: .bold))
+                Text("\(payment.name) \(payment.daysText)")
+                    .font(.caption.bold())
                     .foregroundStyle(daysColor(daysLeft: payment.daysLeft))
-                    .minimumScaleFactor(0.7).lineLimit(1)
-                Text("\(dateBadge(payment.dueDate)) \(weekdayText(payment.dueDate))截止")
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("本週無繳費")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
-            Text("記帳程式 v0.3.3").font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -119,7 +115,7 @@ struct LedgerWidgetView: View {
         HStack {
             Text("記帳・繳費提醒 · \(entry.ledger.rawValue)").font(.caption).bold()
             Spacer()
-            Text("v0.3.3").font(.caption2).foregroundStyle(.secondary)
+            Text("v0.4.0").font(.caption2).foregroundStyle(.secondary)
         }
     }
 
@@ -152,7 +148,7 @@ struct LedgerWidgetView: View {
     private func paymentTable(limit: Int, compact: Bool = false) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Text("日期").frame(width: compact ? 40 : 52, alignment: .leading)
+                Text("日期").frame(width: compact ? 64 : 86, alignment: .leading)
                 Text("事項").frame(maxWidth: .infinity, alignment: .leading)
                 Text("提醒").frame(width: compact ? 52 : 64, alignment: .trailing)
             }
@@ -181,22 +177,22 @@ struct LedgerWidgetView: View {
 
     private func paymentRow(_ payment: UpcomingPayment, compact: Bool) -> some View {
         HStack(spacing: 8) {
-            Text("\(dateBadge(payment.dueDate)) \(weekdayText(payment.dueDate))")
-                .font(compact ? .caption : .subheadline)
-                .frame(width: compact ? 40 : 52, alignment: .leading)
+            (Text(dateBadge(payment.dueDate)).font(compact ? .subheadline.bold() : .title3.bold())
+                + Text(" \(weekdayText(payment.dueDate))").font(.caption2).foregroundColor(.secondary))
+                .frame(width: compact ? 64 : 86, alignment: .leading)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Text(payment.name)
-                .font(compact ? .caption.bold() : .subheadline.bold())
+                .font(compact ? .subheadline.bold() : .title3.bold())
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .lineLimit(1)
             Text(payment.daysText)
-                .font(compact ? .caption.bold() : .subheadline.bold())
+                .font(compact ? .subheadline.bold() : .title3.bold())
                 .foregroundStyle(daysColor(daysLeft: payment.daysLeft))
                 .frame(width: compact ? 52 : 64, alignment: .trailing)
                 .lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, compact ? 5 : 6)
+        .padding(.vertical, compact ? 5 : 9)
     }
 
     /// 互動小工具真按鈕（AppIntent）：分別直達拍照／記一筆畫面
